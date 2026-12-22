@@ -4,17 +4,34 @@ Machine learning experiments for CS:GO round snapshots, covering round-winner cl
 
 ## Project files
 
-- `csgo_classification_clustering_visualized.ipynb` — end-to-end notebook with EDA, outlier analysis, model comparison, classification evaluation, clustering model selection, and cluster profiling.
-- `data/csgo_round_snapshots.csv.gz` — compressed dataset (to be added).
+- `csgo_classification_clustering_visualized.ipynb` — notebook with EDA, outlier analysis, classification model comparison, K-Means experiments, cluster validation, PCA, and cluster profiling.
+- `csgo_round_snapshots.csv.gz` — compressed dataset.
+- `METHODOLOGY.md` — detailed explanation of algorithms, reasons for selection, evaluation metrics, K selection, dendrogram interpretation, limitations, and reporting checklist.
 
 ## Run
 
-1. Install the notebook dependencies: `pandas`, `numpy`, `matplotlib`, `seaborn`, and `scikit-learn`.
-2. Place the dataset at `data/csgo_round_snapshots.csv.gz`.
-3. Open the notebook and run the cells in order.
+Install dependencies:
 
-The notebook has been syntax- and structure-validated, but has not yet been executed end-to-end. Treat its reported metrics as outputs to generate locally, not precomputed results.
+```bash
+python -m pip install -r requirements.txt
+```
 
-## Dataset
+Open the notebook and run all cells in order. Keep the dataset in the same directory as the notebook, or update `DATA_PATH`.
 
-The dataset is a compressed CSV of CS:GO round snapshots. Review the dataset's original license and attribution requirements before redistribution.
+## Methodology highlights
+
+- Classification target: `round_winner` (CT/T); model selection prioritizes macro-F1 and checks balanced accuracy, ROC-AUC, and confusion matrix.
+- Classifiers: Dummy, Logistic Regression, KNN, Decision Tree, Random Forest, Extra Trees, and RBF SVM.
+- Outlier inspection: IQR and Isolation Forest. Outliers are not automatically removed.
+- Clustering feature groups: Combat State, Economy, and Combined; K-Means evaluates K=2..8.
+- K selection compares Elbow/inertia, Silhouette, Davies–Bouldin, Calinski–Harabasz, cluster sizes, and interpretability.
+- Hierarchical clustering uses Ward linkage and a bounded dendrogram sample (at most 800 observations).
+- PCA is used only as a visualization projection, not as proof of cluster quality.
+
+## Important limitations
+
+The dataset has no `match_id` or `round_id`. Adjacent snapshots may be correlated. The chronological split is not a substitute for group-based validation by match/round, and only supports generalization claims if source row order is meaningful. The SVM is trained on a deterministic subset for computational reasons. Run the notebook to generate current metrics; do not treat unexecuted metric placeholders as results.
+
+## Dataset attribution
+
+Review the dataset's original source, license, and attribution requirements before redistribution.
