@@ -1,0 +1,166 @@
+# CS:GO Round Snapshots — Methodology Guide
+
+This document explains the algorithms, model-selection criteria, and interpretation workflow used by the notebook.
+
+## 1. Problem definition
+
+The dataset contains 122,410 snapshots and 97 columns. The supervised target is `round_winner` (CT or T). The unsupervised task groups snapshots by match state without using `round_winner`.
+
+Important data limitations:
+- There is no `match_id` or `round_id`. Adjacent snapshots may belong to the same round and are not guaranteed independent.
+- The notebook's chronological 80/20 split is only defensible if source row order is meaningful. It is not a substitute for GroupShuffleSplit/GroupKFold using match or round IDs.
+- The observed target distribution is close to balanced (CT 60,004; T 62,406), but always recompute this from the current dataset.
+- Outliers are inspected, not automatically deleted. Unusual economy or equipment states may be legitimate gameplay states.
+
+## 2. Classification algorithms
+
+Classification learns a mapping from feature vector X to a known label y. The notebook compares a Dummy baseline and six classifiers.
+
+| Algorithm | Core idea | Reason to include | Main limitation |
+|---|---|---|---|
+| DummyClassifier | Predicts using a simple prior/majority rule | Establishes the minimum baseline that feature-based models must beat | Does not learn feature relationships |
+| Logistic Regression | Linear score transformed to class probability by the sigmoid | Fast, interpretable baseline; tests whether a linear boundary is adequate | Cannot directly capture complex non-linear interactions |
+| K-Nearest Neighbors | Predicts from labels of nearby observations | Tests whether similar match states have similar winners | Sensitive to scale, high dimensions, and inference cost |
+| Decision Tree | Recursively splits features using threshold rules | Captures non-linear rules and interactions; relatively explainable | Can overfit and be unstable |
+| Random Forest | Averages many trees trained with bootstrap samples and random feature subsets | Reduces variance and captures non-linear interactions | Less transparent; impurity importance may be biased |
+| Extra Trees | Tree ensemble with additional randomness in split thresholds | Tests whether stronger randomization improves generalization | Can underfit; still less interpretable than linear models |
+| SVM with RBF kernel | Finds a maximum-margin boundary in a kernel-induced non-linear space | Strong non-linear margin-based comparison | Expensive on large data; trained on a deterministic subset (up to 20,000 rows) |
+
+### Preprocessing
+
+- Numeric columns: median imputation followed by StandardScaler.
+- Categorical columns: most-frequent imputation followed by OneHotEncoder.
+- Boolean columns are treated as categorical strings before imputation/encoding to avoid boolean dtype errors in SimpleImputer.
+- Preprocessing is inside each model Pipeline, so it is fitted only on training data.
+
+### Metrics and model choice
+
+- Accuracy: fraction of all predictions that are correct.
+- Balanced accuracy: average recall across classes; useful when class frequencies differ.
+- Precision: among predictions for a class, how many are correct.
+- Recall: among actual members of a class, how many were found.
+- Macro-F1: F1 computed independently for each class and averaged equally.
+- ROC-AUC: discrimination across probability thresholds (binary positive class T in the notebook).
+- Confusion matrix: reveals CT-to-T and T-to-CT errors.
+
+Choose the main classifier using macro-F1, then check balanced accuracy, ROC-AUC, confusion matrix, and the gap over Dummy. Do not select from accuracy alone. SVM is trained on fewer rows, so report that limitation alongside its score.
+
+## 3. Outlier analysis
+
+Two complementary techniques are used:
+
+1. **IQR rule**: for each numeric feature, flag values below Q1 - 1.5×IQR or above Q3 + 1.5×IQR. This is a univariate rule; it does not consider feature combinations.
+2. **Isolation Forest**: isolates unusual observations using randomized partition trees. Shorter isolation paths indicate more unusual observations. It can identify multivariate anomalies, but its anomaly fraction depends on contamination and should not be interpreted as a definitive error rate.
+
+Outliers should be reviewed against game mechanics and source quality before removal. The notebook intentionally preserves them for clustering/classification unless a documented data-quality reason exists.
+
+## 4. Clustering algorithms
+
+Clustering is unsupervised: it groups observations without using `round_winner`.
+
+### K-Means
+
+K-Means assigns each observation to the nearest centroid and repeatedly updates centroids to minimize within-cluster sum of squares (inertia).
+
+Why use it:
+- Efficient and scalable for a 20,000-row sample.
+- Centroids and cluster profiles are straightforward to summarize.
+- Works as a clear baseline for compact, approximately spherical groups.
+
+Limitations:
+- K must be selected in advance.
+- Sensitive to scaling, outliers, and initialization.
+- Favors compact/spherical clusters and can struggle with irregular shapes.
+- One-hot encoded sparse categories can change distance geometry; interpret Economy/Combined results carefully.
+
+The notebook tests K=2..8 separately for Combat State, Economy, and Combined features. Numeric values are median-imputed and standardized; categorical/bool values are imputed and one-hot encoded.
+
+### Agglomerative Hierarchical Clustering
+
+Agglomerative clustering starts with one cluster per observation and repeatedly merges the closest clusters. The notebook uses **Ward linkage** with Euclidean distance. Ward chooses merges that cause the smallest increase in within-cluster variance.
+
+Why include it:
+- Does not require choosing K before building the hierarchy.
+- Dendrogram exposes the sequence and merge distance of cluster combinations.
+- Provides an independent comparison to centroid-based K-Means.
+
+Limitations:
+- Linkage construction is expensive (roughly quadratic memory/time in sample count).
+- Ward favors compact groups and is sensitive to outliers.
+- A dendrogram cut is a decision aid, not a uniquely correct K.
+
+The dendrogram is computed on a deterministic sample of at most 800 Combined observations. Isolation Forest removes 3% of isolated observations from this dendrogram-only sample so a single extreme point does not dominate the vertical scale. This does not modify the K-Means dataset.
+
+## 5. How K is selected
+
+No single metric proves the correct number of clusters. Use all of the following:
+
+1. **Elbow / inertia**: inertia always decreases as K increases. Find the point where additional clusters give diminishing improvement. The notebook estimates the elbow by the maximum perpendicular distance from the normalized inertia curve to the line joining its endpoints.
+2. **Silhouette**: ranges from -1 to 1. Higher values suggest observations are closer to their own cluster than to neighboring clusters. Values near zero indicate overlap; negative values may indicate questionable assignments.
+3. **Davies–Bouldin Index**: lower is better; it compares within-cluster scatter with between-cluster separation.
+4. **Calinski–Harabasz Index**: higher is generally better; it compares between-cluster dispersion with within-cluster dispersion.
+5. **Cluster sizes**: inspect the smallest cluster percentage. Tiny clusters may be valid rare states, but may also be outliers or unstable partitions.
+6. **Domain interpretation**: inspect original-unit means/medians and standardized profile heatmaps. A statistically favorable K is not useful if clusters cannot be explained.
+
+The notebook creates a transparent rank-based recommendation from Silhouette, Davies–Bouldin, Calinski–Harabasz, and elbow distance, with a penalty when the smallest cluster is below 2%. Treat this as a candidate recommendation. Review the plots, cluster sizes, and feature profiles before making the final choice.
+
+### Dendrogram reading
+
+- Leaves represent observations or condensed subclusters.
+- Each horizontal merge joins two branches.
+- The vertical height represents the Ward merge distance.
+- A large vertical jump suggests that relatively dissimilar groups are being merged; a horizontal cut below that jump gives a candidate cluster count.
+- Compare the cut candidate with silhouette, DBI, CH, and cluster sizes. Do not infer K from visual height alone.
+
+## 6. Interpretation workflow
+
+For each feature group:
+1. Report the selected K and all four K-selection diagnostics.
+2. Report cluster count and percentage.
+3. Compare original-unit feature means/medians per cluster.
+4. Use standardized heatmaps to identify relative highs/lows.
+5. Give a descriptive name only after inspecting the profile (for example, a high-health/high-utility state). Cluster IDs themselves have no intrinsic order.
+6. If relating clusters to `round_winner`, do so only as a post-hoc descriptive analysis; do not include the target in the clustering input.
+
+PCA is a two-dimensional projection for visualization. It discards information, so visible overlap/separation in PCA is not conclusive evidence of cluster quality.
+
+## 7. Reproducibility and reporting checklist
+
+- Record the dataset version, random seed, package versions, sample sizes, and train/test split.
+- Keep preprocessing fitted only on training data for classification.
+- Compare every classifier with Dummy.
+- State that SVM used a subset.
+- State that clustering used a deterministic sample and that silhouette used a smaller evaluation sample.
+- State the hierarchical sample size and outlier filtering.
+- Do not claim causal effects from correlations or feature importance.
+- Do not report invented scores; regenerate all metrics by running the notebook from top to bottom.
+- Obtain match/round identifiers before claiming generalization to unseen matches or rounds.
+
+## 8. Key flow diagrams
+
+```mermaid
+flowchart TD
+  A[Load snapshots] --> B[Audit and EDA]
+  B --> C[Feature engineering]
+  C --> D[Chronological train/test split]
+  D --> E[Fit preprocessing on train only]
+  E --> F[Dummy + six classifiers]
+  F --> G[Macro-F1 / balanced accuracy / ROC-AUC]
+  G --> H[Confusion matrix and feature interpretation]
+```
+
+```mermaid
+flowchart TD
+  A[Snapshot features; exclude round_winner] --> B[Build Combat / Economy / Combined groups]
+  B --> C[Impute, scale numeric, encode categories]
+  C --> D[Fit K-Means for K=2..8]
+  D --> E[Elbow + Silhouette + DBI + CH + sizes]
+  E --> F[Rank candidate K]
+  F --> G[Profile original features and PCA]
+  C --> H[Hierarchical sample]
+  H --> I[Isolation Forest core sample]
+  I --> J[Ward linkage and dendrogram]
+  J --> K[Agglomerative K comparison]
+  G --> L[Interpret clusters]
+  K --> L
+```
