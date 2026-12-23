@@ -24,7 +24,7 @@ Classification learns a mapping from feature vector X to a known label y. The no
 | Decision Tree | Recursively splits features using threshold rules | Captures non-linear rules and interactions; relatively explainable | Can overfit and be unstable |
 | Random Forest | Averages many trees trained with bootstrap samples and random feature subsets | Reduces variance and captures non-linear interactions | Less transparent; impurity importance may be biased |
 | Extra Trees | Tree ensemble with additional randomness in split thresholds | Tests whether stronger randomization improves generalization | Can underfit; still less interpretable than linear models |
-| SVM with RBF kernel | Finds a maximum-margin boundary in a kernel-induced non-linear space | Strong non-linear margin-based comparison | Expensive on large data; trained on a deterministic subset (up to 20,000 rows) |
+| SVM with RBF kernel | Finds a maximum-margin boundary in a kernel-induced non-linear space | Strong non-linear margin-based comparison | Expensive on large data; trained on a deterministic subset (up to 3,000 rows) |
 
 ### Preprocessing
 
@@ -43,7 +43,7 @@ Classification learns a mapping from feature vector X to a known label y. The no
 - ROC-AUC: discrimination across probability thresholds (binary positive class T in the notebook).
 - Confusion matrix: reveals CT-to-T and T-to-CT errors.
 
-Choose the main classifier using macro-F1, then check balanced accuracy, ROC-AUC, confusion matrix, and the gap over Dummy. Do not select from accuracy alone. SVM is trained on fewer rows, so report that limitation alongside its score. The notebook then tunes a small set of hyperparameters for the two highest-ranked non-Dummy candidates using TimeSeriesSplit on a deterministic training subset. On an 8 GB host, tuning uses at most 3,000 training rows, two CV splits, a small parameter grid, and `n_jobs=1`. The test set is reserved for final evaluation and is not used to select parameters.
+Choose the main classifier using macro-F1 on an internal chronological validation split carved from the training partition. The held-out test set is not used to rank models or choose hyperparameters. After selecting the model, evaluate it once on the untouched test partition. KNN/SVM test inference is capped at 3,000 deterministic rows to control memory. The notebook also reports ROC and precision-recall curves, count and normalized confusion matrices, and feature importance or coefficient magnitude where available. Hyperparameter tuning uses TimeSeriesSplit on a deterministic training subset, at most 3,000 rows, two CV splits, a small grid, and `n_jobs=1`.
 
 ### Resource-aware execution (8 GB RAM)
 
@@ -53,7 +53,7 @@ The notebook uses conservative sample limits for a Windows 11 + WSL2 environment
 - RBF SVM uses up to 3,000 training rows and a deterministic test subset of up to 4,000 rows.
 - Only the current best initial classifier is retained in memory; other fitted pipelines are released after scoring. ROC curves use stored probability vectors rather than retaining every model.
 - Hyperparameter tuning uses up to 3,000 training rows, two `TimeSeriesSplit` folds, small grids, and `n_jobs=1`.
-- K-Means uses up to 6,000 snapshots; Silhouette is calculated on a deterministic subset of up to 800 rows. Hierarchical clustering uses up to 400 observations. PCA is calculated on up to 3,000 rows.
+- K-Means uses up to 6,000 snapshots; Silhouette is calculated on a deterministic subset of up to 800 rows. Hierarchical clustering uses up to 350 observations. PCA is calculated on up to 3,000 rows.
 
 These sample limits reduce memory pressure and runtime, but scores for KNN/SVM and sampled clustering diagnostics are estimates on the stated subsets. Report each sample size alongside the metric. If the kernel still restarts, lower the constants in the notebook's setup cell before running all cells.
 
@@ -102,7 +102,7 @@ Limitations:
 - Ward favors compact groups and is sensitive to outliers.
 - A dendrogram cut is a decision aid, not a uniquely correct K.
 
-The dendrogram is computed on a deterministic sample of at most 800 Combined observations. Isolation Forest removes 3% of isolated observations from this dendrogram-only sample so a single extreme point does not dominate the vertical scale. This does not modify the K-Means dataset.
+The dendrogram is computed on a deterministic sample of at most 350 Combined observations. Isolation Forest removes 3% of isolated observations from this dendrogram-only sample so a single extreme point does not dominate the vertical scale. This does not modify the K-Means dataset.
 
 ## 5. How K is selected
 
@@ -189,8 +189,8 @@ The notebook is organized as an end-to-end experiment:
 4. Outlier analysis: IQR (univariate), Isolation Forest and LOF (multivariate sample-based). No anomaly is automatically removed from the main dataset. Any removal or clipping must have a documented data-quality/domain reason and should be compared as a separate experiment.
 5. Classification: Dummy baseline plus Logistic Regression, KNN, Decision Tree, Random Forest, Extra Trees, and RBF SVM. Compare accuracy, balanced accuracy, macro precision/recall/F1, ROC-AUC where available, confusion matrix, and training limitations. Tune only selected candidates on training data.
 6. Clustering: K-Means on Combat State, Economy, and Combined feature groups; evaluate K=2..8 using inertia, Silhouette, Davies–Bouldin, Calinski–Harabasz, and cluster sizes.
-7. Hierarchical comparison: deterministic Combined sample (up to 800 rows), Isolation Forest filtering for the dendrogram sample only, Ward linkage, truncated dendrogram, and Agglomerative clustering comparison. This filtering does not alter the K-Means dataset.
+7. Hierarchical comparison: deterministic Combined sample (up to 350 rows), Isolation Forest filtering for the dendrogram sample only, Ward linkage, truncated dendrogram, and Agglomerative clustering comparison. This filtering does not alter the K-Means dataset.
 8. Cluster interpretation: recommended K is a candidate based on a composite rank of three validity metrics with a small-cluster penalty. Review the dendrogram, sizes, original-unit mean/median profiles, and heatmaps before naming clusters.
 9. Final reporting: report only metrics produced by running the notebook from top to bottom. Never invent expected scores.
 
-Expected outputs include audit tables, EDA charts, outlier score distributions, classifier comparison and tuning tables, confusion matrices, K-selection plots, dendrogram, hierarchical comparison, cluster profiles, and an explicit limitations checklist.
+Expected outputs include audit tables, EDA charts, outlier score distributions, classifier comparison and tuning tables, ROC and precision-recall curves, count and normalized confusion matrices, feature importance, K-selection plots, two dendrogram views, cophenetic correlation, hierarchical metric comparisons, cluster sizes, numeric/categorical cluster profiles, boxplots, heatmaps, PCA projections for each feature group, and an explicit limitations checklist.
