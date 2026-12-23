@@ -43,7 +43,19 @@ Classification learns a mapping from feature vector X to a known label y. The no
 - ROC-AUC: discrimination across probability thresholds (binary positive class T in the notebook).
 - Confusion matrix: reveals CT-to-T and T-to-CT errors.
 
-Choose the main classifier using macro-F1, then check balanced accuracy, ROC-AUC, confusion matrix, and the gap over Dummy. Do not select from accuracy alone. SVM is trained on fewer rows, so report that limitation alongside its score. The notebook then tunes a small set of hyperparameters for the two highest-ranked non-Dummy candidates using TimeSeriesSplit on a deterministic training subset. The test set is reserved for the final evaluation and is not used to select parameters.
+Choose the main classifier using macro-F1, then check balanced accuracy, ROC-AUC, confusion matrix, and the gap over Dummy. Do not select from accuracy alone. SVM is trained on fewer rows, so report that limitation alongside its score. The notebook then tunes a small set of hyperparameters for the two highest-ranked non-Dummy candidates using TimeSeriesSplit on a deterministic training subset. On an 8 GB host, tuning uses at most 3,000 training rows, two CV splits, a small parameter grid, and `n_jobs=1`. The test set is reserved for final evaluation and is not used to select parameters.
+
+### Resource-aware execution (8 GB RAM)
+
+The notebook uses conservative sample limits for a Windows 11 + WSL2 environment with 8 GB host RAM:
+- Logistic Regression and Decision Tree use the training partition; Random Forest and Extra Trees use up to 50,000 rows.
+- KNN uses up to 8,000 training rows and a deterministic test subset of up to 4,000 rows because neighbor-distance calculations can consume substantial memory.
+- RBF SVM uses up to 3,000 training rows and a deterministic test subset of up to 4,000 rows.
+- Only the current best initial classifier is retained in memory; other fitted pipelines are released after scoring. ROC curves use stored probability vectors rather than retaining every model.
+- Hyperparameter tuning uses up to 3,000 training rows, two `TimeSeriesSplit` folds, small grids, and `n_jobs=1`.
+- K-Means uses up to 6,000 snapshots; Silhouette is calculated on a deterministic subset of up to 800 rows. Hierarchical clustering uses up to 400 observations. PCA is calculated on up to 3,000 rows.
+
+These sample limits reduce memory pressure and runtime, but scores for KNN/SVM and sampled clustering diagnostics are estimates on the stated subsets. Report each sample size alongside the metric. If the kernel still restarts, lower the constants in the notebook's setup cell before running all cells.
 
 ## 3. Outlier analysis
 
