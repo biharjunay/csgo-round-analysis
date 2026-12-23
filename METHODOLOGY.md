@@ -43,14 +43,15 @@ Classification learns a mapping from feature vector X to a known label y. The no
 - ROC-AUC: discrimination across probability thresholds (binary positive class T in the notebook).
 - Confusion matrix: reveals CT-to-T and T-to-CT errors.
 
-Choose the main classifier using macro-F1, then check balanced accuracy, ROC-AUC, confusion matrix, and the gap over Dummy. Do not select from accuracy alone. SVM is trained on fewer rows, so report that limitation alongside its score.
+Choose the main classifier using macro-F1, then check balanced accuracy, ROC-AUC, confusion matrix, and the gap over Dummy. Do not select from accuracy alone. SVM is trained on fewer rows, so report that limitation alongside its score. The notebook then tunes a small set of hyperparameters for the two highest-ranked non-Dummy candidates using TimeSeriesSplit on a deterministic training subset. The test set is reserved for the final evaluation and is not used to select parameters.
 
 ## 3. Outlier analysis
 
-Two complementary techniques are used:
+Three complementary techniques are used:
 
 1. **IQR rule**: for each numeric feature, flag values below Q1 - 1.5×IQR or above Q3 + 1.5×IQR. This is a univariate rule; it does not consider feature combinations.
 2. **Isolation Forest**: isolates unusual observations using randomized partition trees. Shorter isolation paths indicate more unusual observations. It can identify multivariate anomalies, but its anomaly fraction depends on contamination and should not be interpreted as a definitive error rate.
+3. **Local Outlier Factor (LOF)**: compares each observation's local density with the density of its nearest neighbors. It can reveal locally unusual observations that global methods may miss. It is run on a deterministic sample because neighbor search can be expensive.
 
 Outliers should be reviewed against game mechanics and source quality before removal. The notebook intentionally preserves them for clustering/classification unless a documented data-quality reason exists.
 
@@ -102,7 +103,7 @@ No single metric proves the correct number of clusters. Use all of the following
 5. **Cluster sizes**: inspect the smallest cluster percentage. Tiny clusters may be valid rare states, but may also be outliers or unstable partitions.
 6. **Domain interpretation**: inspect original-unit means/medians and standardized profile heatmaps. A statistically favorable K is not useful if clusters cannot be explained.
 
-The notebook creates a transparent rank-based recommendation from Silhouette, Davies–Bouldin, Calinski–Harabasz, and elbow distance, with a penalty when the smallest cluster is below 2%. Treat this as a candidate recommendation. Review the plots, cluster sizes, and feature profiles before making the final choice.
+The notebook creates a transparent rank-based recommendation from Silhouette, Davies–Bouldin, and Calinski–Harabasz ranks, with a penalty when the smallest cluster is below 2%. Treat this as a candidate recommendation, not a proof of optimality. Review the elbow plot, cluster sizes, dendrogram, and feature profiles before making the final choice.
 
 ### Dendrogram reading
 
@@ -164,3 +165,20 @@ flowchart TD
   G --> L[Interpret clusters]
   K --> L
 ```
+
+
+## 9. Expanded notebook workflow and expected outputs
+
+The notebook is organized as an end-to-end experiment:
+
+1. Dataset understanding and quality audit: dimensions, dtypes, missingness, duplicates, constant columns, cardinality, target distribution, and basic domain-bound checks.
+2. EDA: feature distributions, team-side comparisons, and correlations. These are descriptive and do not establish causality.
+3. Feature engineering and preprocessing: relative CT−T differences and totals, categorical encoding, numeric imputation/scaling, and chronological split. Classification preprocessing is fitted inside pipelines.
+4. Outlier analysis: IQR (univariate), Isolation Forest and LOF (multivariate sample-based). No anomaly is automatically removed from the main dataset. Any removal or clipping must have a documented data-quality/domain reason and should be compared as a separate experiment.
+5. Classification: Dummy baseline plus Logistic Regression, KNN, Decision Tree, Random Forest, Extra Trees, and RBF SVM. Compare accuracy, balanced accuracy, macro precision/recall/F1, ROC-AUC where available, confusion matrix, and training limitations. Tune only selected candidates on training data.
+6. Clustering: K-Means on Combat State, Economy, and Combined feature groups; evaluate K=2..8 using inertia, Silhouette, Davies–Bouldin, Calinski–Harabasz, and cluster sizes.
+7. Hierarchical comparison: deterministic Combined sample (up to 800 rows), Isolation Forest filtering for the dendrogram sample only, Ward linkage, truncated dendrogram, and Agglomerative clustering comparison. This filtering does not alter the K-Means dataset.
+8. Cluster interpretation: recommended K is a candidate based on a composite rank of three validity metrics with a small-cluster penalty. Review the dendrogram, sizes, original-unit mean/median profiles, and heatmaps before naming clusters.
+9. Final reporting: report only metrics produced by running the notebook from top to bottom. Never invent expected scores.
+
+Expected outputs include audit tables, EDA charts, outlier score distributions, classifier comparison and tuning tables, confusion matrices, K-selection plots, dendrogram, hierarchical comparison, cluster profiles, and an explicit limitations checklist.
