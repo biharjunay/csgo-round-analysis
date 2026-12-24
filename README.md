@@ -22,6 +22,7 @@ Open the notebook and run all cells in order. Keep the dataset in the same direc
 
 - Classification target: `round_winner` (CT/T); model selection prioritizes macro-F1 and checks balanced accuracy, ROC-AUC, and confusion matrix.
 - Classifiers: Dummy, Logistic Regression, KNN, Decision Tree, Random Forest, Extra Trees, and RBF SVM.
+- KNN neighbor count is selected with chronological `TimeSeriesSplit` (Accuracy, Macro-F1, ROC-AUC mean ± std); Macro-F1 is the primary selection metric.
 - Outlier inspection: IQR and Isolation Forest. Outliers are not automatically removed.
 - Clustering feature groups: Combat State, Economy, and Combined; K-Means evaluates K=2..8.
 - K selection compares Elbow/inertia, Silhouette, Davies–Bouldin, Calinski–Harabasz, cluster sizes, and interpretability.
