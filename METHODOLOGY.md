@@ -26,6 +26,22 @@ Classification learns a mapping from feature vector X to a known label y. The no
 | Extra Trees | Tree ensemble with additional randomness in split thresholds | Tests whether stronger randomization improves generalization | Can underfit; still less interpretable than linear models |
 | SVM with RBF kernel | Finds a maximum-margin boundary in a kernel-induced non-linear space | Strong non-linear margin-based comparison | Expensive on large data; trained on a deterministic subset (up to 3,000 rows) |
 
+### 2D decision-boundary visualization
+
+The notebook transforms a deterministic sample of training rows with the selected model's already-fitted preprocessing pipeline, then projects the encoded features to two PCA components. Four separate visual-only classifiers (Logistic Regression, KNN, Decision Tree, and Random Forest) are fitted in this 2D space. Their regions are plotted with the later portion of the ordered training sample as a visual validation overlay.
+
+**Important:** these plots are not the decision boundaries of the original full-feature classifiers. PCA compresses information, and the visual classifiers are trained only on two coordinates. Use the plots to understand whether CT/T observations appear separable in this projection, not to replace the full-feature validation/test metrics or to claim model equivalence.
+
+### Additional classification diagnostics
+
+The notebook also includes:
+- Test-set feature scatter plots with actual CT/T labels and **X** markers for incorrect predictions.
+- A confusion/error count table and correct-vs-misclassified boxplots for selected raw features.
+- A correlation heatmap for the most variable numeric training features.
+- Positive-class probability distributions, a calibration curve, Brier score, and prediction-confidence histogram when the selected model exposes predict_proba.
+
+These are diagnostic views. Correlation is not causation, calibration is estimated on the held-out test subset and should not be used to tune the model, and visible separation in a two-feature scatter does not imply causal influence.
+
 ### Preprocessing
 
 - Numeric columns: median imputation followed by StandardScaler.
