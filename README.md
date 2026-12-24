@@ -4,7 +4,7 @@ Machine learning experiments for CS:GO round snapshots, covering round-winner cl
 
 ## Project files
 
-- `csgo_classification_clustering_visualized.ipynb` — notebook with EDA, outlier analysis, classification model comparison, K-Means experiments, cluster validation, PCA, and cluster profiling.
+- `csgo_classification_clustering_visualized.ipynb` — notebook with EDA, IQR/Isolation Forest/LOF outlier analysis, classifier diagnostics, PCA decision-boundary projections, test-set scatter/error analysis, K-Means, dendrograms, and cluster profiling.
 - `csgo_round_snapshots.csv.gz` — compressed dataset.
 - `METHODOLOGY.md` — detailed explanation of algorithms, reasons for selection, evaluation metrics, K selection, dendrogram interpretation, limitations, and reporting checklist.
 
@@ -26,8 +26,9 @@ Open the notebook and run all cells in order. Keep the dataset in the same direc
 - Outlier inspection: IQR and Isolation Forest. Outliers are not automatically removed.
 - Clustering feature groups: Combat State, Economy, and Combined; K-Means evaluates K=2..8.
 - K selection compares Elbow/inertia, Silhouette, Davies–Bouldin, Calinski–Harabasz, cluster sizes, and interpretability.
-- Hierarchical clustering uses Ward linkage and a bounded dendrogram sample (at most 800 observations).
-- PCA is used only as a visualization projection, not as proof of cluster quality.
+- Hierarchical clustering uses Ward linkage and a bounded dendrogram sample (at most 350 observations).
+- PCA is used for cluster scatter plots and 2D decision-boundary diagnostics; the latter uses separate visual-only classifiers and does not represent the full-feature model boundary.
+- Classification diagnostics include actual-vs-predicted scatter plots (X marks errors), feature-correlation heatmaps, probability distributions, calibration, and correct-vs-misclassified feature distributions.
 
 ## Important limitations
 
