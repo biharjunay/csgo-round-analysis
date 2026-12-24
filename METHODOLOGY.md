@@ -45,12 +45,20 @@ Classification learns a mapping from feature vector X to a known label y. The no
 
 Choose the main classifier using macro-F1 on an internal chronological validation split carved from the training partition. The held-out test set is not used to rank models or choose hyperparameters. After selecting the model, evaluate it once on the untouched test partition. KNN/SVM test inference is capped at 3,000 deterministic rows to control memory. The notebook also reports ROC and precision-recall curves, count and normalized confusion matrices, and feature importance or coefficient magnitude where available. Hyperparameter tuning uses TimeSeriesSplit on a deterministic training subset, at most 3,000 rows, two CV splits, a small grid, and `n_jobs=1`.
 
+### KNN neighbor-count selection
+
+The notebook selects the KNN neighbor count instead of assuming a fixed value. It evaluates K = 3, 5, 7, 9, 11, 15, 21, 25, 31, 41, and 51 with three-fold `TimeSeriesSplit` on a deterministic, chronologically ordered subset of the training partition (up to 8,000 rows). The preprocessing pipeline is refitted inside each fold to avoid fitting transformations on validation or test observations.
+
+For every K, the notebook reports mean and standard deviation for Accuracy, Macro-F1, and ROC-AUC, and plots all three metrics with their own fold standard deviations as error bars. **Macro-F1 is the primary selection metric**, matching the notebook's classifier-ranking policy; ROC-AUC is reported as a secondary diagnostic. The selected K is then used in the initial KNN-vs-classifier comparison. The untouched validation and test partitions are not used to select K.
+
+If KNN is later included among the top model candidates for the separate GridSearchCV stage, that stage keeps the selected K fixed and compares the `weights` setting (`distance` vs `uniform`).
+
 ### Resource-aware execution (8 GB RAM)
 
 The notebook uses conservative sample limits for a Windows 11 + WSL2 environment with 8 GB host RAM:
 - Logistic Regression and Decision Tree use the training partition; Random Forest and Extra Trees use up to 50,000 rows.
-- KNN uses up to 8,000 training rows and a deterministic test subset of up to 4,000 rows because neighbor-distance calculations can consume substantial memory.
-- RBF SVM uses up to 3,000 training rows and a deterministic test subset of up to 4,000 rows.
+- KNN uses up to 8,000 training rows and a deterministic test subset of up to 3,000 rows because neighbor-distance calculations can consume substantial memory.
+- RBF SVM uses up to 3,000 training rows and a deterministic test subset of up to 3,000 rows.
 - Only the current best initial classifier is retained in memory; other fitted pipelines are released after scoring. ROC curves use stored probability vectors rather than retaining every model.
 - Hyperparameter tuning uses up to 3,000 training rows, two `TimeSeriesSplit` folds, small grids, and `n_jobs=1`.
 - K-Means uses up to 6,000 snapshots; Silhouette is calculated on a deterministic subset of up to 800 rows. Hierarchical clustering uses up to 350 observations. PCA is calculated on up to 3,000 rows.
