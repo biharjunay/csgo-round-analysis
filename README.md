@@ -4,7 +4,7 @@ Machine learning experiments for CS:GO round snapshots, covering round-winner cl
 
 ## Project files
 
-- `csgo_classification_clustering_visualized.ipynb` — notebook with EDA, three-model classification, association-based feature selection, Isolation Forest outlier removal, Random Forest tree diagram, PCA decision-boundary projections, test-set scatter/error analysis, K-Means, Ward hierarchical clustering, dendrograms, and cluster profiling.
+- `csgo_classification_clustering_visualized.ipynb` — notebook with EDA, three-model classification (Random Forest, KNN, Logistic Regression), association-based feature selection, Isolation Forest outlier removal, Random Forest tree diagram, PCA decision-boundary projections, test-set scatter/error analysis, K-Means, Ward hierarchical clustering, dendrograms, and cluster profiling.
 - `csgo_round_snapshots.csv.gz` — compressed dataset.
 - `METHODOLOGY.md` — detailed explanation of algorithms, reasons for selection, evaluation metrics, K selection, dendrogram interpretation, limitations, and reporting checklist.
 
