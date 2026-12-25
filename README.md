@@ -23,7 +23,7 @@ Open the notebook and run all cells in order. Keep the dataset in the same direc
 - Classification target: `round_winner` (CT/T); model selection prioritizes macro-F1 and checks balanced accuracy, ROC-AUC, and confusion matrix.
 - Classifiers: Random Forest, KNN, and Logistic Regression only; the best model is selected by validation Macro-F1.
 - KNN neighbor count is selected with chronological `TimeSeriesSplit` (Accuracy, Macro-F1, ROC-AUC mean ± std); Macro-F1 is the primary selection metric.
-- Feature selection: numeric features use absolute point-biserial/Pearson association; categorical features use Cramer's V. The initial threshold is 0.15, with a top-10 fallback if too few features pass.
+- Feature selection: numeric features use absolute point-biserial/Pearson association; categorical features use Cramer's V. Mutual Information is also ranked as a non-linear alternative. Select the explicit association-threshold mode (0.15, no fallback) or Mutual Information top-K mode (default K=20); no automatic top-10 fallback is used.
 - Outlier removal: Isolation Forest removes anomalous rows from the training partition and the clustering sample; validation and test rows are preserved.
 - Clustering feature groups: Combat State, Economy, and Combined; K-Means evaluates K=2..8.
 - K selection compares Elbow/inertia, Silhouette, Davies–Bouldin, Calinski–Harabasz, cluster sizes, and interpretability.
