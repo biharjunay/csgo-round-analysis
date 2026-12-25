@@ -10,7 +10,7 @@ Important data limitations:
 - There is no `match_id` or `round_id`. Adjacent snapshots may belong to the same round and are not guaranteed independent.
 - The notebook's chronological 80/20 split is only defensible if source row order is meaningful. It is not a substitute for GroupShuffleSplit/GroupKFold using match or round IDs.
 - The observed target distribution is close to balanced (CT 60,004; T 62,406), but always recompute this from the current dataset.
-- Outliers are inspected, not automatically deleted. Unusual economy or equipment states may be legitimate gameplay states.
+- Training outliers are removed with Isolation Forest; validation/test rows remain untouched. Legitimate rare gameplay states may still be flagged, so inspect the removal report.
 
 ## 2. Classification algorithms
 
@@ -66,13 +66,15 @@ Isolation Forest is fitted on a small set of core numeric gameplay features from
 
 ## 3. Outlier analysis
 
-Three complementary techniques are used:
+The notebook uses **Isolation Forest** as the primary multivariate anomaly detector because the selected classifiers include distance-based KNN and a linear Logistic Regression model, both of which can be affected by extreme numeric observations. The detector uses core gameplay-state features (time, health, armor, money, and alive-player counts) after median imputation and standardization.
 
-1. **IQR rule**: for each numeric feature, flag values below Q1 - 1.5×IQR or above Q3 + 1.5×IQR. This is a univariate rule; it does not consider feature combinations.
-2. **Isolation Forest**: isolates unusual observations using randomized partition trees. Shorter isolation paths indicate more unusual observations. It can identify multivariate anomalies, but its anomaly fraction depends on contamination and should not be interpreted as a definitive error rate.
-3. **Local Outlier Factor (LOF)**: compares each observation's local density with the density of its nearest neighbors. It can reveal locally unusual observations that global methods may miss. It is run on a deterministic sample because neighbor search can be expensive.
+- The detector is fitted only on the chronological training partition.
+- The default contamination is 3%; flagged training rows are removed before the internal fit/validation split.
+- Validation and test rows are not filtered. This keeps evaluation on unseen observations and avoids using future data to decide which test rows are valid.
+- A separate Isolation Forest pass cleans the deterministic clustering sample before both K-Means and hierarchical clustering.
+- The removal count and percentage are displayed. Review these against game mechanics: a rare but legitimate round state can be flagged as anomalous.
 
-Outliers should be reviewed against game mechanics and source quality before removal. The notebook intentionally preserves them for clustering/classification unless a documented data-quality reason exists.
+Outlier removal is a modeling choice, not a claim that all flagged observations are data errors. If the removal rate is too high or rare game states are important, reduce contamination or compare results with an unfiltered training run.
 
 ## 4. Clustering algorithms
 
@@ -109,7 +111,7 @@ Limitations:
 - Ward favors compact groups and is sensitive to outliers.
 - A dendrogram cut is a decision aid, not a uniquely correct K.
 
-The dendrogram is computed on a deterministic sample of at most 350 Combined observations. Isolation Forest removes 3% of isolated observations from this dendrogram-only sample so a single extreme point does not dominate the vertical scale. This does not modify the K-Means dataset.
+The dendrogram is computed on a deterministic sample of at most 350 observations from the already cleaned clustering sample. The same cleaned sample is used as the basis for K-Means and hierarchical clustering.
 
 ## 5. How K is selected
 
