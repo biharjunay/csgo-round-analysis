@@ -21,9 +21,10 @@ Open the notebook and run all cells in order. Keep the dataset in the same direc
 ## Methodology highlights
 
 - Classification target: `round_winner` (CT/T); model selection prioritizes macro-F1 and checks balanced accuracy, ROC-AUC, and confusion matrix.
-- Classifiers: Dummy, Logistic Regression, KNN, Decision Tree, Random Forest, Extra Trees, and RBF SVM.
+- Classifiers: Random Forest, KNN, and Logistic Regression only; the best model is selected by validation Macro-F1.
 - KNN neighbor count is selected with chronological `TimeSeriesSplit` (Accuracy, Macro-F1, ROC-AUC mean ± std); Macro-F1 is the primary selection metric.
-- Outlier inspection: IQR and Isolation Forest. Outliers are not automatically removed.
+- Feature selection: numeric features use absolute point-biserial/Pearson association; categorical features use Cramer's V. The initial threshold is 0.15, with a top-10 fallback if too few features pass.
+- Outlier removal: Isolation Forest removes anomalous rows from the training partition and the clustering sample; validation and test rows are preserved.
 - Clustering feature groups: Combat State, Economy, and Combined; K-Means evaluates K=2..8.
 - K selection compares Elbow/inertia, Silhouette, Davies–Bouldin, Calinski–Harabasz, cluster sizes, and interpretability.
 - Hierarchical clustering uses Ward linkage and a bounded dendrogram sample (at most 350 observations).
