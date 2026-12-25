@@ -28,7 +28,10 @@ Feature association is estimated using only the chronological training-fit porti
 - Numeric features: absolute Pearson/point-biserial correlation with binary target CT/T.
 - Categorical features: Cramer's V from a contingency table.
 - Initial threshold: association >= 0.15. The absolute value is intentional: strong negative relationships are useful predictors and must not be removed.
-- If fewer than 10 features pass the threshold, the notebook keeps the top 10 ranked features as a safety fallback. The resulting feature list is applied consistently to training, validation, and test.
+- Mutual Information is also calculated on the training-fit rows to expose possible non-linear associations; categorical variables are encoded as discrete values for this calculation.
+- The active selector is configured explicitly with FEATURE_SELECTION_METHOD: "association" applies the 0.15 threshold with no fallback; "mutual_information" selects the configured MI_TOP_K highest-ranked features (default 20).
+- There is no automatic top-10 fallback. If fewer than two features satisfy the chosen rule, execution stops with an actionable message rather than silently admitting weak or zero-association features.
+- The complete association and Mutual Information rankings are retained for inspection. The selected feature list is applied consistently to training, validation, and test.
 
 This is univariate screening, not a proof of causal importance. Correlated features may carry redundant information; inspect the selected-feature table and Random Forest importance chart.
 
