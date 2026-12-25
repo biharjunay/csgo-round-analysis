@@ -68,8 +68,8 @@ Isolation Forest is fitted on a small set of core numeric gameplay features from
 
 The notebook uses **Isolation Forest** as the primary multivariate anomaly detector because the selected classifiers include distance-based KNN and a linear Logistic Regression model, both of which can be affected by extreme numeric observations. The detector uses core gameplay-state features (time, health, armor, money, and alive-player counts) after median imputation and standardization.
 
-- The detector is fitted only on the chronological training partition.
-- The default contamination is 3%; flagged training rows are removed before the internal fit/validation split.
+- The original training partition is split chronologically into an earlier fit pool and a later internal validation set first. The detector is fitted only on the earlier fit pool.
+- The default contamination is 3%; flagged fit-pool rows are removed before model fitting. The later validation rows are preserved unchanged.
 - Validation and test rows are not filtered. This keeps evaluation on unseen observations and avoids using future data to decide which test rows are valid.
 - A separate Isolation Forest pass cleans the deterministic clustering sample before both K-Means and hierarchical clustering.
 - The removal count and percentage are displayed. Review these against game mechanics: a rare but legitimate round state can be flagged as anomalous.
