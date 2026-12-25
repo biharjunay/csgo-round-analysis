@@ -14,72 +14,55 @@ Important data limitations:
 
 ## 2. Classification algorithms
 
-Classification learns a mapping from feature vector X to a known label y. The notebook compares a Dummy baseline and six classifiers.
+Classification learns a mapping from feature vector X to a known label y. This notebook compares exactly three candidates:
 
 | Algorithm | Core idea | Reason to include | Main limitation |
 |---|---|---|---|
-| DummyClassifier | Predicts using a simple prior/majority rule | Establishes the minimum baseline that feature-based models must beat | Does not learn feature relationships |
-| Logistic Regression | Linear score transformed to class probability by the sigmoid | Fast, interpretable baseline; tests whether a linear boundary is adequate | Cannot directly capture complex non-linear interactions |
-| K-Nearest Neighbors | Predicts from labels of nearby observations | Tests whether similar match states have similar winners | Sensitive to scale, high dimensions, and inference cost |
-| Decision Tree | Recursively splits features using threshold rules | Captures non-linear rules and interactions; relatively explainable | Can overfit and be unstable |
-| Random Forest | Averages many trees trained with bootstrap samples and random feature subsets | Reduces variance and captures non-linear interactions | Less transparent; impurity importance may be biased |
-| Extra Trees | Tree ensemble with additional randomness in split thresholds | Tests whether stronger randomization improves generalization | Can underfit; still less interpretable than linear models |
-| SVM with RBF kernel | Finds a maximum-margin boundary in a kernel-induced non-linear space | Strong non-linear margin-based comparison | Expensive on large data; trained on a deterministic subset (up to 3,000 rows) |
+| Logistic Regression | Linear score transformed to class probability | Fast, interpretable baseline; tests linear separability | Cannot directly capture complex non-linear interactions |
+| K-Nearest Neighbors | Predicts from labels of nearby observations | Tests whether similar round states have similar winners | Sensitive to scaling, dimensionality, and inference cost |
+| Random Forest | Aggregates randomized decision trees | Captures non-linear interactions and provides feature importance/tree diagrams | Less transparent than a single tree; impurity importance can be biased |
 
-### 2D decision-boundary visualization
+### Feature selection
 
-The notebook transforms a deterministic sample of training rows with the selected model's already-fitted preprocessing pipeline, then projects the encoded features to two PCA components. Four separate visual-only classifiers (Logistic Regression, KNN, Decision Tree, and Random Forest) are fitted in this 2D space. Their regions are plotted with the later portion of the ordered training sample as a visual validation overlay.
+Feature association is estimated using only the chronological training-fit portion, never validation or test:
+- Numeric features: absolute Pearson/point-biserial correlation with binary target CT/T.
+- Categorical features: Cramer's V from a contingency table.
+- Initial threshold: association >= 0.15. The absolute value is intentional: strong negative relationships are useful predictors and must not be removed.
+- If fewer than 10 features pass the threshold, the notebook keeps the top 10 ranked features as a safety fallback. The resulting feature list is applied consistently to training, validation, and test.
 
-**Important:** these plots are not the decision boundaries of the original full-feature classifiers. PCA compresses information, and the visual classifiers are trained only on two coordinates. Use the plots to understand whether CT/T observations appear separable in this projection, not to replace the full-feature validation/test metrics or to claim model equivalence.
+This is univariate screening, not a proof of causal importance. Correlated features may carry redundant information; inspect the selected-feature table and Random Forest importance chart.
 
-### Additional classification diagnostics
+### Outlier removal
 
-The notebook also includes:
-- Test-set feature scatter plots with actual CT/T labels and **X** markers for incorrect predictions.
-- A confusion/error count table and correct-vs-misclassified boxplots for selected raw features.
-- A correlation heatmap for the most variable numeric training features.
-- Positive-class probability distributions, a calibration curve, Brier score, and prediction-confidence histogram when the selected model exposes predict_proba.
+Isolation Forest is fitted on a small set of core numeric gameplay features from the training partition only. The default contamination is 3%. Flagged training rows are removed before model fitting; validation and test rows are not filtered. This prevents the anomaly detector from learning from future/evaluation rows and keeps the final test distribution representative. A separate Isolation Forest pass removes anomalies from the deterministic clustering sample before K-Means and hierarchical clustering. Review the removed-row percentage: legitimate rare gameplay states can also be flagged.
 
-These are diagnostic views. Correlation is not causation, calibration is estimated on the held-out test subset and should not be used to tune the model, and visible separation in a two-feature scatter does not imply causal influence.
-
-### Preprocessing
+### Preprocessing and model selection
 
 - Numeric columns: median imputation followed by StandardScaler.
 - Categorical columns: most-frequent imputation followed by OneHotEncoder.
-- Boolean columns are treated as categorical strings before imputation/encoding to avoid boolean dtype errors in SimpleImputer.
-- Preprocessing is inside each model Pipeline, so it is fitted only on training data.
+- Preprocessing is inside each model Pipeline, so transformations are fitted only on the training fold.
+- KNN K is selected using three-fold chronological TimeSeriesSplit on the training-fit subset. Accuracy, Macro-F1, and ROC-AUC are reported with mean and standard deviation. Macro-F1 is the primary K selection metric.
+- All three models are evaluated on the same chronological validation rows. **The model with the highest validation Macro-F1 is selected.**
+- The untouched test partition is evaluated only after selection. Test inference is capped at 5,000 deterministic rows for a consistent resource budget.
 
-### Metrics and model choice
+### Metrics and explainability
 
 - Accuracy: fraction of all predictions that are correct.
-- Balanced accuracy: average recall across classes; useful when class frequencies differ.
-- Precision: among predictions for a class, how many are correct.
-- Recall: among actual members of a class, how many were found.
-- Macro-F1: F1 computed independently for each class and averaged equally.
-- ROC-AUC: discrimination across probability thresholds (binary positive class T in the notebook).
+- Balanced accuracy: average recall across classes.
+- Precision, recall, and Macro-F1: class-balanced predictive quality.
+- ROC-AUC: discrimination across probability thresholds (positive class T).
 - Confusion matrix: reveals CT-to-T and T-to-CT errors.
-
-Choose the main classifier using macro-F1 on an internal chronological validation split carved from the training partition. The held-out test set is not used to rank models or choose hyperparameters. After selecting the model, evaluate it once on the untouched test partition. KNN/SVM test inference is capped at 3,000 deterministic rows to control memory. The notebook also reports ROC and precision-recall curves, count and normalized confusion matrices, and feature importance or coefficient magnitude where available. Hyperparameter tuning uses TimeSeriesSplit on a deterministic training subset, at most 3,000 rows, two CV splits, a small grid, and `n_jobs=1`.
-
-### KNN neighbor-count selection
-
-The notebook selects the KNN neighbor count instead of assuming a fixed value. It evaluates K = 3, 5, 7, 9, 11, 15, 21, 25, 31, 41, and 51 with three-fold `TimeSeriesSplit` on a deterministic, chronologically ordered subset of the training partition (up to 8,000 rows). The preprocessing pipeline is refitted inside each fold to avoid fitting transformations on validation or test observations.
-
-For every K, the notebook reports mean and standard deviation for Accuracy, Macro-F1, and ROC-AUC, and plots all three metrics with their own fold standard deviations as error bars. **Macro-F1 is the primary selection metric**, matching the notebook's classifier-ranking policy; ROC-AUC is reported as a secondary diagnostic. The selected K is then used in the initial KNN-vs-classifier comparison. The untouched validation and test partitions are not used to select K.
-
-If KNN is later included among the top model candidates for the separate GridSearchCV stage, that stage keeps the selected K fixed and compares the `weights` setting (`distance` vs `uniform`).
+- Random Forest diagnostics: top feature importances and a depth-limited diagram of one constituent tree. The diagram is illustrative; the forest prediction aggregates all trees.
+- PCA decision boundaries are visual-only 2D models, not the original full-feature classifiers' boundaries.
 
 ### Resource-aware execution (8 GB RAM)
 
-The notebook uses conservative sample limits for a Windows 11 + WSL2 environment with 8 GB host RAM:
-- Logistic Regression and Decision Tree use the training partition; Random Forest and Extra Trees use up to 50,000 rows.
-- KNN uses up to 8,000 training rows and a deterministic test subset of up to 3,000 rows because neighbor-distance calculations can consume substantial memory.
-- RBF SVM uses up to 3,000 training rows and a deterministic test subset of up to 3,000 rows.
-- Only the current best initial classifier is retained in memory; other fitted pipelines are released after scoring. ROC curves use stored probability vectors rather than retaining every model.
-- Hyperparameter tuning uses up to 3,000 training rows, two `TimeSeriesSplit` folds, small grids, and `n_jobs=1`.
-- K-Means uses up to 6,000 snapshots; Silhouette is calculated on a deterministic subset of up to 800 rows. Hierarchical clustering uses up to 350 observations. PCA is calculated on up to 3,000 rows.
-
-These sample limits reduce memory pressure and runtime, but scores for KNN/SVM and sampled clustering diagnostics are estimates on the stated subsets. Report each sample size alongside the metric. If the kernel still restarts, lower the constants in the notebook's setup cell before running all cells.
+- Logistic Regression uses the available cleaned training-fit rows.
+- Random Forest uses up to 50,000 rows; KNN uses up to 8,000 rows for K selection and fitting.
+- Validation/test comparisons use shared deterministic subsets where needed.
+- Tuning uses chronological folds, small grids, and n_jobs=1.
+- K-Means uses up to 6,000 cleaned snapshots; Silhouette uses a deterministic subset of up to 800 rows. Hierarchical clustering uses at most 350 cleaned observations because linkage is quadratic in sample size.
+- Report actual row counts alongside metrics. If the kernel restarts, lower the sample constants in the setup cell.
 
 ## 3. Outlier analysis
 
