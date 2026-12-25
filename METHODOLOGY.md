@@ -150,8 +150,9 @@ PCA is a two-dimensional projection for visualization. It discards information, 
 
 - Record the dataset version, random seed, package versions, sample sizes, and train/test split.
 - Keep preprocessing fitted only on training data for classification.
-- Compare every classifier with Dummy.
-- State that SVM used a subset.
+- Compare Random Forest, KNN, and Logistic Regression on the same validation rows.
+- Report the association threshold and selected feature list.
+- Report Isolation Forest contamination and the number of training rows removed; validation/test rows remain untouched.
 - State that clustering used a deterministic sample and that silhouette used a smaller evaluation sample.
 - State the hierarchical sample size and outlier filtering.
 - Do not claim causal effects from correlations or feature importance.
@@ -166,7 +167,7 @@ flowchart TD
   B --> C[Feature engineering]
   C --> D[Chronological train/test split]
   D --> E[Fit preprocessing on train only]
-  E --> F[Dummy + six classifiers]
+  E --> F[Feature selection + RF / KNN / Logistic Regression]
   F --> G[Macro-F1 / balanced accuracy / ROC-AUC]
   G --> H[Confusion matrix and feature interpretation]
 ```
@@ -195,11 +196,11 @@ The notebook is organized as an end-to-end experiment:
 1. Dataset understanding and quality audit: dimensions, dtypes, missingness, duplicates, constant columns, cardinality, target distribution, and basic domain-bound checks.
 2. EDA: feature distributions, team-side comparisons, and correlations. These are descriptive and do not establish causality.
 3. Feature engineering and preprocessing: relative CT−T differences and totals, categorical encoding, numeric imputation/scaling, and chronological split. Classification preprocessing is fitted inside pipelines.
-4. Outlier analysis: IQR (univariate), Isolation Forest and LOF (multivariate sample-based). No anomaly is automatically removed from the main dataset. Any removal or clipping must have a documented data-quality/domain reason and should be compared as a separate experiment.
-5. Classification: Dummy baseline plus Logistic Regression, KNN, Decision Tree, Random Forest, Extra Trees, and RBF SVM. Compare accuracy, balanced accuracy, macro precision/recall/F1, ROC-AUC where available, confusion matrix, and training limitations. Tune only selected candidates on training data.
+4. Outlier removal: Isolation Forest is fitted on the early training-fit pool only; flagged fit rows are removed, while internal validation and final test are preserved. The clustering sample is cleaned separately before K-Means and hierarchical clustering.
+5. Classification: exactly three candidates — Random Forest, KNN, and Logistic Regression. Select features using absolute numeric correlation / point-biserial association and Cramer's V for categorical features, with an initial threshold of 0.15 and a top-10 fallback. Compare the three models on the same validation rows using Macro-F1 as the primary selection metric; also report accuracy, balanced accuracy, macro precision/recall, ROC-AUC, and confusion matrices. Tune all three using chronological folds on training only.
 6. Clustering: K-Means on Combat State, Economy, and Combined feature groups; evaluate K=2..8 using inertia, Silhouette, Davies–Bouldin, Calinski–Harabasz, and cluster sizes.
-7. Hierarchical comparison: deterministic Combined sample (up to 350 rows), Isolation Forest filtering for the dendrogram sample only, Ward linkage, truncated dendrogram, and Agglomerative clustering comparison. This filtering does not alter the K-Means dataset.
+7. Hierarchical comparison: deterministic sample (up to 350 rows) from the already cleaned clustering sample, Ward linkage, truncated dendrogram, cophenetic correlation, and Agglomerative clustering comparison.
 8. Cluster interpretation: recommended K is a candidate based on a composite rank of three validity metrics with a small-cluster penalty. Review the dendrogram, sizes, original-unit mean/median profiles, and heatmaps before naming clusters.
 9. Final reporting: report only metrics produced by running the notebook from top to bottom. Never invent expected scores.
 
-Expected outputs include audit tables, EDA charts, outlier score distributions, classifier comparison and tuning tables, ROC and precision-recall curves, count and normalized confusion matrices, feature importance, K-selection plots, two dendrogram views, cophenetic correlation, hierarchical metric comparisons, cluster sizes, numeric/categorical cluster profiles, boxplots, heatmaps, PCA projections for each feature group, and an explicit limitations checklist.
+Expected outputs include audit tables, EDA charts, outlier removal report and anomaly-score plots, selected-feature association table, three-model comparison and tuning tables, Random Forest feature importance and representative tree diagram, ROC and precision-recall curves, count and normalized confusion matrices, K-selection plots, two dendrogram views, cophenetic correlation, hierarchical metric comparisons, cluster sizes, numeric/categorical cluster profiles, boxplots, heatmaps, PCA projections for each feature group, and an explicit limitations checklist.
